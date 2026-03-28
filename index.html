@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tao Group Call Analysis</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; color: #1a1a1a; margin: 0; padding: 24px; }
+  .tabs { display: flex; gap: 0; border-bottom: 0.5px solid #e0e0e0; margin-bottom: 1.5rem; }
+  .tab { padding: 8px 16px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: #666; background: none; border-top: none; border-left: none; border-right: none; }
+  .tab.active { color: #1a1a1a; border-bottom: 2px solid #1a1a1a; font-weight: 500; }
+  .panel { display: none; } .panel.active { display: block; }
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: #f5f5f5; border-radius: 8px; padding: 12px 14px; }
+  .metric-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: #1a1a1a; }
+  .metric-sub { font-size: 11px; color: #999; margin-top: 2px; }
+  .venue-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .venue-table th { text-align: left; padding: 6px 10px; font-size: 11px; font-weight: 500; color: #666; border-bottom: 0.5px solid #e0e0e0; cursor: pointer; user-select: none; white-space: nowrap; }
+  .venue-table th:hover { color: #1a1a1a; }
+  .venue-table th.sorted { color: #1a1a1a; }
+  .venue-table td { padding: 7px 10px; border-bottom: 0.5px solid #e0e0e0; color: #1a1a1a; }
+  .venue-table tr:last-child td { border-bottom: none; }
+  .venue-table tr:hover td { background: #f9f9f9; }
+  .venue-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .venue-table th.num { text-align: right; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 8px; font-weight: 500; }
+  .badge-red { background: #FCEBEB; color: #A32D2D; }
+  .badge-amber { background: #FAEEDA; color: #854F0B; }
+  .badge-green { background: #EAF3DE; color: #3B6D11; }
+  .bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .bar-bg { flex: 1; height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .section-label { font-size: 11px; font-weight: 500; color: #666; text-transform: uppercase; letter-spacing: 0.05em; margin: 1.2rem 0 0.5rem; }
+  .sort-arrow { font-size: 10px; margin-left: 3px; color: #aaa; }
+  .total-row td { font-weight: 500; background: #f5f5f5; border-top: 1px solid #e0e0e0; }
+</style>
+</head>
+<body>
+
+<div style="padding: 1rem 0;">
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('volume')">Call volume</button>
+  <button class="tab" onclick="showTab('monthly')">Monthly averages</button>
+  <button class="tab" onclick="showTab('venues')">Problem venues</button>
+</div>
+
+<!-- VOLUME TAB -->
+<div id="panel-volume" class="panel active">
+  <div class="metrics">
+    <div class="metric"><div class="metric-label">Total calls (all time)</div><div class="metric-value">474K</div><div class="metric-sub">Jan 2025 – Mar 2026</div></div>
+    <div class="metric"><div class="metric-label">Monthly avg (all locations)</div><div class="metric-value">31,634</div><div class="metric-sub">Across 15 months</div></div>
+    <div class="metric"><div class="metric-label">Overall miss rate</div><div class="metric-value">3.0%</div><div class="metric-sub">Improved 2H 2025</div></div>
+    <div class="metric"><div class="metric-label">Avg abandon rate</div><div class="metric-value">15.2%</div><div class="metric-sub">Elevated at nightclubs</div></div>
+  </div>
+
+  <div style="position: relative; width: 100%; height: 220px;">
+    <canvas id="volumeChart"></canvas>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 12px; color: #666;">
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#378ADD;"></span>Weekly call volume</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#E24B4A;"></span>Miss rate %</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#EF9F27;"></span>Abandon rate %</span>
+  </div>
+
+  <div style="margin-top: 1.5rem;">
+    <div style="position: relative; width: 100%; height: 180px;">
+      <canvas id="topVenueChart"></canvas>
+    </div>
+    <div style="font-size: 12px; color: #666; margin-top: 6px;">Top 8 venues by total inbound calls (full period)</div>
+  </div>
+</div>
+
+<!-- MONTHLY AVERAGES TAB -->
+<div id="panel-monthly" class="panel">
+  <p style="font-size: 13px; color: #666; margin: 0 0 1rem;">Average calls per month per location, across all available data (Jan 2025 – Mar 2026). Click any column header to sort.</p>
+
+  <div style="position: relative; width: 100%; height: 260px; margin-bottom: 1.5rem;">
+    <canvas id="monthlyAvgChart"></canvas>
+  </div>
+
+  <table class="venue-table" id="monthlyTable">
+    <thead>
+      <tr>
+        <th onclick="sortTable('monthlyTable',0,'str')" class="sorted">Venue <span class="sort-arrow">↕</span></th>
+        <th onclick="sortTable('monthlyTable',1,'num')" class="num">Monthly avg <span class="sort-arrow">↓</span></th>
+        <th onclick="sortTable('monthlyTable',2,'num')" class="num">Total calls <span class="sort-arrow">↕</span></th>
+        <th onclick="sortTable('monthlyTable',3,'num')" class="num">Miss rate <span class="sort-arrow">↕</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="total-row"><td>All locations (combined)</td><td class="num">31,634</td><td class="num">474,513</td><td class="num">3.0%</td></tr>
+      <tr><td>TAO Restaurant Downtown (NYC)</td><td class="num">3,797</td><td class="num">56,956</td><td class="num">3.2%</td></tr>
+      <tr><td>TAO Restaurant (Los Angeles)</td><td class="num">2,766</td><td class="num">41,490</td><td class="num">1.4%</td></tr>
+      <tr><td>TAO Restaurant Uptown (NYC)</td><td class="num">2,673</td><td class="num">40,088</td><td class="num">2.9%</td></tr>
+      <tr><td>TAO Restaurant (Las Vegas)</td><td class="num">2,141</td><td class="num">32,116</td><td class="num">3.3%</td></tr>
+      <tr><td>LAVO (Las Vegas)</td><td class="num">1,781</td><td class="num">26,709</td><td class="num">3.4%</td></tr>
+      <tr><td>TAO Nightclub (Chicago)</td><td class="num">1,649</td><td class="num">24,739</td><td class="num">3.5%</td></tr>
+      <tr><td>TAO Restaurant (Chicago)</td><td class="num">1,469</td><td class="num">8,812</td><td class="num">1.8%</td></tr>
+      <tr><td>Magic Hour (Moxy Times Square NYC)</td><td class="num">1,445</td><td class="num">21,679</td><td class="num">3.4%</td></tr>
+      <tr><td>LAVO (Los Angeles)</td><td class="num">1,388</td><td class="num">20,822</td><td class="num">1.3%</td></tr>
+      <tr><td>Legasea (Moxy Times Square NYC)</td><td class="num">1,369</td><td class="num">20,539</td><td class="num">3.0%</td></tr>
+      <tr><td>Beauty & Essex (Las Vegas)</td><td class="num">1,289</td><td class="num">19,328</td><td class="num">3.6%</td></tr>
+      <tr><td>Cathedrale (Moxy East Village NYC)</td><td class="num">1,134</td><td class="num">17,012</td><td class="num">3.0%</td></tr>
+      <tr><td>Beauty & Essex (NYC)</td><td class="num">1,072</td><td class="num">16,080</td><td class="num">3.1%</td></tr>
+      <tr><td>Sake No Hana (Moxy LES NYC)</td><td class="num">946</td><td class="num">14,195</td><td class="num">3.0%</td></tr>
+      <tr><td>Omnia Nightclub (Las Vegas)</td><td class="num">872</td><td class="num">13,074</td><td class="num">2.8%</td></tr>
+      <tr><td>Highlight Room (Moxy Lower East Side NYC)</td><td class="num">733</td><td class="num">10,999</td><td class="num">3.4%</td></tr>
+      <tr><td>Marquee Dayclub & Nightclub (Las Vegas)</td><td class="num">690</td><td class="num">10,352</td><td class="num">3.9%</td></tr>
+      <tr><td>TAO Beach & Nightclub (Las Vegas)</td><td class="num">688</td><td class="num">10,316</td><td class="num">4.5%</td></tr>
+      <tr><td>PHD Terrace at (Dream Midtown NYC)</td><td class="num">663</td><td class="num">5,967</td><td class="num">3.5%</td></tr>
+      <tr><td>Fleur Room (Moxy Chelsea NYC)</td><td class="num">543</td><td class="num">8,139</td><td class="num">3.1%</td></tr>
+      <tr><td>Hakkasan Restaurant (Las Vegas)</td><td class="num">519</td><td class="num">7,786</td><td class="num">3.3%</td></tr>
+      <tr><td>Tao Group Hospitality Concierge</td><td class="num">398</td><td class="num">5,963</td><td class="num">3.5%</td></tr>
+      <tr><td>Marquee Nightclub (New York)</td><td class="num">382</td><td class="num">5,733</td><td class="num">4.3%</td></tr>
+      <tr><td>Hakkasan Nightclub (Las Vegas)</td><td class="num">368</td><td class="num">5,526</td><td class="num">4.0%</td></tr>
+      <tr><td>PHD Rooftop Lounge & The Beach (Dream Downtown NYC)</td><td class="num">367</td><td class="num">5,499</td><td class="num">3.9%</td></tr>
+      <tr><td>The Ready (Moxy East Village NYC)</td><td class="num">350</td><td class="num">5,257</td><td class="num">3.5%</td></tr>
+      <tr><td>TAO Nightclub Downtown (NYC)</td><td class="num">295</td><td class="num">4,421</td><td class="num">2.7%</td></tr>
+      <tr><td>Palm Tree Beach Club (Las Vegas)</td><td class="num">223</td><td class="num">3,346</td><td class="num">4.8%</td></tr>
+      <tr><td>Silver Lining Lounge (Moxy LES NYC)</td><td class="num">205</td><td class="num">3,081</td><td class="num">3.1%</td></tr>
+      <tr><td>Cathedrale (Las Vegas)</td><td class="num">145</td><td class="num">1,305</td><td class="num">2.5%</td></tr>
+      <tr><td>Jewel Nightclub (Las Vegas)</td><td class="num">138</td><td class="num">2,075</td><td class="num">4.6%</td></tr>
+      <tr><td>Liquid Pool Lounge (Las Vegas)</td><td class="num">89</td><td class="num">1,332</td><td class="num">2.0%</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- PROBLEM VENUES TAB -->
+<div id="panel-venues" class="panel">
+  <p style="font-size: 13px; color: #666; margin: 0 0 1rem;">Venues flagged for high miss rate (&gt;4%) or high abandon rate (&gt;25%). Nightclubs skew high on abandons — callers hang up before routing completes.</p>
+
+  <div class="section-label">Nightclubs — high abandon</div>
+  <table class="venue-table">
+    <thead><tr><th>Venue</th><th class="num">Monthly avg</th><th class="num">Miss rate</th><th>Abandon rate</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td>Jewel Nightclub (LV)</td><td class="num">138</td><td class="num">4.6%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:47%;background:#E24B4A;"></div></div>47%</div></td><td><span class="badge badge-red">critical</span></td></tr>
+      <tr><td>Marquee Dayclub & Nightclub (LV)</td><td class="num">690</td><td class="num">4.0%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:43%;background:#E24B4A;"></div></div>43%</div></td><td><span class="badge badge-red">critical</span></td></tr>
+      <tr><td>Omnia Nightclub (LV)</td><td class="num">872</td><td class="num">1.5%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:41%;background:#E24B4A;"></div></div>41%</div></td><td><span class="badge badge-red">critical</span></td></tr>
+      <tr><td>Hakkasan Nightclub (LV)</td><td class="num">368</td><td class="num">2.5%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:40%;background:#E24B4A;"></div></div>40%</div></td><td><span class="badge badge-red">critical</span></td></tr>
+      <tr><td>TAO Nightclub Downtown (NYC)</td><td class="num">295</td><td class="num">3.0%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:30%;background:#EF9F27;"></div></div>30%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>Marquee Nightclub (NYC)</td><td class="num">382</td><td class="num">6.4%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:28%;background:#EF9F27;"></div></div>28%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-label">Restaurants — high miss or abandon</div>
+  <table class="venue-table">
+    <thead><tr><th>Venue</th><th class="num">Monthly avg</th><th class="num">Miss rate</th><th>Abandon rate</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td>PHD Terrace (Dream Midtown NYC)</td><td class="num">663</td><td class="num">4.3%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:15%;background:#EF9F27;"></div></div>15%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>PHD Rooftop (Dream Downtown NYC)</td><td class="num">367</td><td class="num">2.7%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:24%;background:#EF9F27;"></div></div>24%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>TAO Restaurant (Los Angeles)</td><td class="num">2,766</td><td class="num">2.3%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:22%;background:#EF9F27;"></div></div>22%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>TAO Restaurant (Las Vegas)</td><td class="num">2,141</td><td class="num">2.2%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:21%;background:#EF9F27;"></div></div>21%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>Hakkasan Restaurant (LV)</td><td class="num">519</td><td class="num">3.1%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:20%;background:#EF9F27;"></div></div>20%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+      <tr><td>Palm Tree Beach Club (LV)</td><td class="num">223</td><td class="num">5.1%</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:16%;background:#EF9F27;"></div></div>16%</div></td><td><span class="badge badge-amber">watch</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-label">Healthy performers</div>
+  <table class="venue-table">
+    <thead><tr><th>Venue</th><th class="num">Monthly avg</th><th class="num">Miss rate</th><th class="num">Abandon rate</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>TAO Restaurant (Chicago)</td><td class="num">1,469</td><td class="num">1.8%</td><td class="num">13%</td><td><span class="badge badge-green">good</span></td></tr>
+      <tr><td>TAO Restaurant Uptown (NYC)</td><td class="num">2,673</td><td class="num">2.1%</td><td class="num">7%</td><td><span class="badge badge-green">good</span></td></tr>
+      <tr><td>Sake No Hana (Moxy LES NYC)</td><td class="num">946</td><td class="num">2.0%</td><td class="num">8%</td><td><span class="badge badge-green">good</span></td></tr>
+      <tr><td>Beauty & Essex (Las Vegas)</td><td class="num">1,289</td><td class="num">1.8%</td><td class="num">13%</td><td><span class="badge badge-green">good</span></td></tr>
+      <tr><td>Beauty & Essex (NYC)</td><td class="num">1,072</td><td class="num">3.0%</td><td class="num">8%</td><td><span class="badge badge-green">good</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector('[onclick="showTab(\''+id+'\')"]').classList.add('active');
+  document.getElementById('panel-'+id).classList.add('active');
+}
+
+function sortTable(tableId, col, type) {
+  const table = document.getElementById(tableId);
+  const tbody = table.querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr:not(.total-row)'));
+  const totalRow = tbody.querySelector('.total-row');
+  const th = table.querySelectorAll('th')[col];
+  const asc = th.dataset.sort !== 'asc';
+  th.dataset.sort = asc ? 'asc' : 'desc';
+  table.querySelectorAll('th').forEach(h => { h.classList.remove('sorted'); h.querySelector('.sort-arrow').textContent = '↕'; });
+  th.classList.add('sorted');
+  th.querySelector('.sort-arrow').textContent = asc ? '↑' : '↓';
+  rows.sort((a, b) => {
+    const av = a.cells[col].textContent.replace(/[^0-9.\-]/g,'');
+    const bv = b.cells[col].textContent.replace(/[^0-9.\-]/g,'');
+    if (type === 'num') return asc ? parseFloat(av) - parseFloat(bv) : parseFloat(bv) - parseFloat(av);
+    return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+  });
+  if (totalRow) tbody.insertBefore(totalRow, tbody.firstChild);
+  rows.forEach(r => tbody.appendChild(r));
+}
+
+const weeks = ["Jan 5","Jan 12","Jan 19","Jan 26","Feb 2","Feb 9","Feb 16","Feb 23","Mar 2","Mar 9","Mar 16","Mar 23","Mar 30","Apr 6","Apr 13","Apr 20","Apr 27","May 4","May 11","May 18","May 25","Jun 1","Jun 8","Jun 15","Jun 22","Jun 29","Jul 6","Jul 13","Jul 20","Jul 27","Aug 3","Aug 10","Aug 17","Aug 31","Sep 7","Sep 14","Sep 21","Sep 28","Oct 19","Oct 26","Nov 2","Nov 9","Nov 16","Nov 23","Nov 30","Dec 7","Dec 14","Dec 21","Dec 28","Jan 4","Jan 11","Jan 18","Jan 25","Feb 1","Feb 8","Feb 15","Feb 22","Mar 1","Mar 8","Mar 15"];
+const calls = [7071,7423,7445,8060,8228,13401,8227,7792,7464,7741,7871,8349,7937,7854,8104,7922,8235,8485,8936,8133,8117,8093,7958,7750,7731,7774,7311,7989,8191,8238,7678,7523,7295,7397,7644,7850,7362,6732,6850,7313,7810,7990,7982,7552,8305,8603,8705,10370,10799,6881,6461,6683,6619,7448,11599,7144,6417,6134,6716,6821];
+const missRates = [2.4,2.6,2.3,3.1,2.3,3.0,2.6,2.5,2.3,2.0,2.4,3.6,4.1,3.9,4.3,2.8,3.8,3.1,3.9,3.8,2.7,3.1,3.2,3.3,4.2,4.1,3.8,4.1,2.8,4.2,3.6,3.8,3.8,3.6,4.2,3.0,3.9,4.7,2.3,2.5,2.0,2.5,2.4,2.3,2.1,2.5,2.5,1.6,2.2,2.8,3.0,2.9,2.7,2.5,2.3,2.8,2.7,2.9,3.1,2.9];
+const abandonRates = [8.6,8.5,13.4,10.6,8.8,12.9,9.2,8.8,9.5,11.8,11.2,15.4,15.4,15.8,18.1,16.1,18.9,19.0,20.0,17.4,15.3,19.6,17.3,15.3,16.4,15.1,10.6,9.3,8.5,10.1,12.5,17.3,15.8,15.7,11.8,8.0,10.5,9.7,15.0,16.7,14.6,15.2,15.3,23.9,14.6,14.0,17.2,26.4,21.4,14.1,14.0,14.3,13.4,15.9,14.3,15.1,15.3,15.2,15.7,15.4];
+
+new Chart(document.getElementById('volumeChart'), {
+  type: 'bar',
+  data: {
+    labels: weeks,
+    datasets: [
+      { label: 'Weekly calls', data: calls, backgroundColor: '#378ADD33', borderColor: '#378ADD', borderWidth: 1, yAxisID: 'y', order: 2 },
+      { label: 'Miss rate %', data: missRates, type: 'line', borderColor: '#E24B4A', backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 0, yAxisID: 'y2', order: 1 },
+      { label: 'Abandon rate %', data: abandonRates, type: 'line', borderColor: '#EF9F27', backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 0, yAxisID: 'y2', order: 1 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { ticks: { autoSkip: true, maxTicksLimit: 12, maxRotation: 0, font: { size: 11 } }, grid: { display: false } },
+      y: { position: 'left', ticks: { font: { size: 11 }, callback: v => (v/1000).toFixed(0)+'K' }, grid: { color: 'rgba(128,128,128,0.1)' } },
+      y2: { position: 'right', ticks: { font: { size: 11 }, callback: v => v+'%' }, grid: { display: false }, max: 35 }
+    }
+  }
+});
+
+new Chart(document.getElementById('topVenueChart'), {
+  type: 'bar',
+  data: {
+    labels: ['TAO Downtown NYC','TAO Uptown NYC','TAO LA','TAO LV','LAVO LV','TAO Chicago (Nightclub)','Magic Hour NYC','LAVO LA'],
+    datasets: [{ data: [56956,40088,41490,32116,26709,24739,21679,20822], backgroundColor: '#378ADD55', borderColor: '#378ADD', borderWidth: 1 }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.raw.toLocaleString() + ' calls' } } },
+    scales: {
+      x: { ticks: { font: { size: 11 }, callback: v => (v/1000).toFixed(0)+'K' }, grid: { color: 'rgba(128,128,128,0.1)' } },
+      y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+    }
+  }
+});
+
+const monthlyAvgLabels = ['TAO Downtown NYC','TAO LA','TAO Uptown NYC','TAO LV','LAVO LV','TAO Nightclub Chicago','TAO Chicago','Magic Hour NYC','LAVO LA','Legasea NYC','Beauty & Essex LV','Cathedrale NYC','Beauty & Essex NYC','Sake No Hana NYC','Omnia LV'];
+const monthlyAvgData = [3797,2766,2673,2141,1781,1649,1469,1445,1388,1369,1289,1134,1072,946,872];
+
+new Chart(document.getElementById('monthlyAvgChart'), {
+  type: 'bar',
+  data: {
+    labels: monthlyAvgLabels,
+    datasets: [{
+      label: 'Monthly avg calls',
+      data: monthlyAvgData,
+      backgroundColor: '#378ADD44',
+      borderColor: '#378ADD',
+      borderWidth: 1
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.raw.toLocaleString() + ' calls/mo avg' } } },
+    scales: {
+      x: { ticks: { font: { size: 10 }, maxRotation: 40 }, grid: { display: false } },
+      y: { ticks: { font: { size: 11 }, callback: v => v.toLocaleString() }, grid: { color: 'rgba(128,128,128,0.1)' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
